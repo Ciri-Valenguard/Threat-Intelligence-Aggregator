@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Threat Intelligence Aggregator & Normalizer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        .mono {
+            font-family: 'Roboto Mono', monospace;
+            font-size: 0.75rem;
+        }
+        .code-box {
+            background-color: #1e293b; /* Slate-800 for dark code */
+            color: #e5e7eb;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            overflow-x: auto;
+            white-space: pre;
+        }
+        .section-box {
+            background-color: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="container mx-auto max-w-7xl">
+        <h1 class="text-3xl font-extrabold text-gray-900 mb-2 flex items-center">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-red-500 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 4.016M12 21a9 9 0 009-9H3a9 9 0 009 9z" />
+            </svg>
+            Threat Intelligence Feed Normalizer
+        </h1>
+        <p class="text-sm text-gray-500 mb-6">Demonstrates the critical process of CTI data normalization by converting multiple raw formats into a single, standardized indicator format.</p>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            <!-- Left Column: Raw Feed Simulation -->
+            <div class="lg:col-span-2 space-y-6">
+                <div class="section-box p-4">
+                    <h2 class="text-xl font-semibold text-gray-700 mb-3">1. Raw Data Ingestion Simulation</h2>
+                    <p class="text-sm text-gray-600 mb-4">Simulated raw data fetched from three different threat intelligence sources, each with a unique, messy format.</p>
+
+                    <!-- Feed A: CSV Format (Abuse.ch-like) -->
+                    <div>
+                        <h3 class="font-medium text-lg text-blue-600 mb-2">Feed A: CSV String (Firewall Blocklist)</h3>
+                        <div class="code-box h-24">
+                            <pre id="rawFeedA" class="mono"></pre>
+                        </div>
+                    </div>
+
+                    <!-- Feed B: Complex JSON Array (AlienVault-like) -->
+                    <div>
+                        <h3 class="font-medium text-lg text-blue-600 mb-2">Feed B: Complex JSON Array (Malware Hashes)</h3>
+                        <div class="code-box h-24">
+                            <pre id="rawFeedB" class="mono"></pre>
+                        </div>
+                    </div>
+
+                    <!-- Feed C: Simple JSON Object (Vendor Specific) -->
+                    <div>
+                        <h3 class="font-medium text-lg text-blue-600 mb-2">Feed C: Simple JSON Object (Phishing Domains)</h3>
+                        <div class="code-box h-24">
+                            <pre id="rawFeedC" class="mono"></pre>
+                        </div>
+                    </div>
+                    
+                    <button onclick="startAggregation()" 
+                            class="mt-6 w-full px-6 py-3 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition duration-150">
+                        Process and Normalize All Feeds
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right Column: Normalized Output -->
+            <div class="section-box p-4 lg:col-span-1">
+                <h2 class="text-xl font-semibold text-gray-700 mb-3">2. Standardized IOC Output</h2>
+                <p class="text-sm text-gray-600 mb-4">All raw data converted to a unified JSON format (IOC - Indicator of Compromise).</p>
+
+                <div class="code-box h-[450px]">
+                    <pre id="normalizedOutput" class="mono text-green-300">
+Click 'Process and Normalize All Feeds' to see the results.
+The standardized format will include:
+- type (e.g., 'IP', 'Domain')
+- value (e.g., '103.20.55.180')
+- severity (e.g., 'High', 'Medium')
+- source (e.g., 'FirewallBlocklist')
+                    </pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Triage Summary -->
+        <div class="section-box p-6">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">3. Triage Summary</h2>
+            <div id="triageSummary" class="overflow-x-auto">
+                <p class="text-gray-500">Run the processor to view the combined, de-duplicated, and standardized Indicator of Compromise (IOC) list.</p>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- 1. RAW THREAT FEED DATA SIMULATION ---
+        const RAW_FEEDS = {
+            // Simulated response from a CSV-like blocklist feed
+            feedA: "# Source: Firewall Blocklist, Last Update: 2025-10-27\n" +
+                   "Type,Value,RiskScore,Notes\n" +
+                   "IP,103.20.55.180,9.0,Known C2 server IP\n" +
+                   "IP,203.0.113.15,5.5,High volume port scanner\n" +
+                   "IP,192.0.2.20,8.1,Repeated Brute Force Source\n",
+
+            // Simulated response from a complex JSON array feed (requires deep traversal)
+            feedB: [
+                {
+                    indicator_data: {
+                        ioc_type: "hash_md5",
+                        value: "a8b3c9d0e1f2a3b4c5d6e7f8a9b0c1d2",
+                        tags: ["ransomware", "WannaCry"],
+                    },
+                    risk_assessment: {
+                        score: 95,
+                        description: "Extreme threat, zero-day exploit.",
+                    }
+                },
+                {
+                    indicator_data: {
+                        ioc_type: "hash_sha256",
+                        value: "b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5",
+                        tags: ["downloader", "banking_trojan"],
+                    },
+                    risk_assessment: {
+                        score: 70,
+                        description: "High confidence malware downloader.",
+                    }
+                }
+            ],
+
+            // Simulated response from a simple, vendor-specific JSON feed
+            feedC: {
+                metadata: {
+                    source: "PhishDefense",
+                    date: "2025-10-28T09:00:00Z"
+                },
+                domains: [
+                    { domain: "login-paypals.net", severity: 90 },
+                    { domain: "microsft-office-secure.com", severity: 75 }
+                ]
+            }
+        };
+
+        // --- UI Element References ---
+        const rawFeedAElement = document.getElementById('rawFeedA');
+        const rawFeedBElement = document.getElementById('rawFeedB');
+        const rawFeedCElement = document.getElementById('rawFeedC');
+        const normalizedOutputElement = document.getElementById('normalizedOutput');
+        const triageSummaryElement = document.getElementById('triageSummary');
+
+        // Display raw data in code boxes on load
+        rawFeedAElement.textContent = RAW_FEEDS.feedA;
+        rawFeedBElement.textContent = JSON.stringify(RAW_FEEDS.feedB, null, 2);
+        rawFeedCElement.textContent = JSON.stringify(RAW_FEEDS.feedC, null, 2);
+
+        // --- 2. DATA NORMALIZATION FUNCTIONS ---
+
+        // Helper to convert risk score (0-100) to severity string
+        function scoreToSeverity(score) {
+            if (score >= 80) return 'High';
+            if (score >= 50) return 'Medium';
+            return 'Low';
+        }
+
+        // Normalizes Feed A (CSV String)
+        function normalizeFeedA(data) {
+            const lines = data.trim().split('\n');
+            const normalized = [];
+            
+            // Skip header and comment lines
+            for (let i = 2; i < lines.length; i++) {
+                const parts = lines[i].split(',');
+                if (parts.length < 4) continue; // Basic validation
+
+                const type = parts[0].trim().toUpperCase();
+                const value = parts[1].trim();
+                const riskScore = parseFloat(parts[2].trim()) * 10; // Convert 1-10 scale to 0-100
+                const notes = parts[3].trim();
+
+                normalized.push({
+                    type: type,
+                    value: value,
+                    severity: scoreToSeverity(riskScore),
+                    source: 'FirewallBlocklist',
+                    notes: notes
+                });
+            }
+            return normalized;
+        }
+
+        // Normalizes Feed B (Complex Nested JSON)
+        function normalizeFeedB(data) {
+            const normalized = data.map(item => {
+                const iocType = item.indicator_data.ioc_type.includes('hash') ? 'Hash' : item.indicator_data.ioc_type.toUpperCase();
+                const score = item.risk_assessment.score;
+
+                return {
+                    type: iocType,
+                    value: item.indicator_data.value,
+                    severity: scoreToSeverity(score),
+                    source: 'MalwareIntelligence',
+                    tags: item.indicator_data.tags.join(', ')
+                };
+            });
+            return normalized;
+        }
+
+        // Normalizes Feed C (Simple JSON Object)
+        function normalizeFeedC(data) {
+            const normalized = data.domains.map(item => {
+                const score = item.severity;
+                return {
+                    type: 'Domain',
+                    value: item.domain,
+                    severity: scoreToSeverity(score),
+                    source: data.metadata.source,
+                    notes: `Reported on ${data.metadata.date.split('T')[0]}`
+                };
+            });
+            return normalized;
+        }
+
+        // --- 3. AGGREGATION AND TRIAGE ---
+
+        function startAggregation() {
+            // 1. Process Raw Feeds
+            const nA = normalizeFeedA(RAW_FEEDS.feedA);
+            const nB = normalizeFeedB(RAW_FEEDS.feedB);
+            const nC = normalizeFeedC(RAW_FEEDS.feedC);
+
+            // 2. Aggregate all data into a single array
+            let combinedIOCs = [...nA, ...nB, ...nC];
+
+            // 3. De-duplication (Simple example: check only by value)
+            const uniqueValues = new Set();
+            combinedIOCs = combinedIOCs.filter(ioc => {
+                if (uniqueValues.has(ioc.value)) {
+                    // Duplicate found, we skip it (real SIEM would merge metadata)
+                    return false;
+                }
+                uniqueValues.add(ioc.value);
+                return true;
+            });
+            
+            // 4. Sort by Severity (High first) for triage prioritization
+            const severityOrder = { 'High': 3, 'Medium': 2, 'Low': 1 };
+            combinedIOCs.sort((a, b) => severityOrder[b.severity] - severityOrder[a.severity]);
+
+
+            // 5. Update UI
+            normalizedOutputElement.textContent = JSON.stringify(combinedIOCs, null, 2);
+            renderTriageSummary(combinedIOCs);
+        }
+
+        function renderTriageSummary(iocs) {
+            let html = `
+                <table class="w-full text-left mono text-sm">
+                    <thead>
+                        <tr class="bg-gray-100 text-gray-700">
+                            <th class="p-3 w-20">Priority</th>
+                            <th class="p-3 w-24">Type</th>
+                            <th class="p-3 w-auto">Value (IOC)</th>
+                            <th class="p-3 w-32">Source</th>
+                            <th class="p-3 w-40">Triage Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            iocs.forEach((ioc) => {
+                let colorClass = '';
+                if (ioc.severity === 'High') {
+                    colorClass = 'bg-red-50 border-l-4 border-red-500';
+                } else if (ioc.severity === 'Medium') {
+                    colorClass = 'bg-yellow-50 border-l-4 border-yellow-500';
+                } else {
+                    colorClass = 'bg-gray-50 border-l-4 border-gray-300';
+                }
+
+                html += `
+                    <tr class="${colorClass} hover:bg-gray-100 transition duration-100">
+                        <td class="p-3 font-bold">${ioc.severity}</td>
+                        <td class="p-3">${ioc.type}</td>
+                        <td class="p-3 break-all text-blue-800">${ioc.value}</td>
+                        <td class="p-3">${ioc.source}</td>
+                        <td class="p-3 text-gray-600">${ioc.notes || ioc.tags || 'Needs investigation.'}</td>
+                    </tr>
+                `;
+            });
+
+            html += `</tbody></table>`;
+            triageSummaryElement.innerHTML = html;
+        }
+
+        // Initialize with default view
+        document.addEventListener('DOMContentLoaded', () => {
+             // We don't call startAggregation here, we wait for the user click 
+             // to demonstrate the active processing step.
+        });
+    </script>
+</body>
+</html>
